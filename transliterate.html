@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Telugu to English Transliteration Tool</title>
+<style>
+  :root{
+    --cream:#FBF7F0;
+    --ink:#2B2318;
+    --gold:#B5842E;
+    --leaf:#3E5C3A;
+    --card:#FFFFFF;
+    --border:#E4DAC8;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    font-family:'Noto Sans Telugu','Segoe UI',sans-serif;
+    background:var(--cream);
+    color:var(--ink);
+    min-height:100vh;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    padding:32px 16px;
+  }
+  h1{
+    font-size:1.5rem;
+    margin:0 0 4px;
+    text-align:center;
+  }
+  .sub{
+    color:#7A6A50;
+    font-size:0.88rem;
+    margin-bottom:24px;
+    text-align:center;
+    max-width:520px;
+  }
+  .card{
+    background:var(--card);
+    border:1px solid var(--border);
+    border-radius:14px;
+    padding:20px;
+    width:100%;
+    max-width:680px;
+    box-shadow:0 2px 10px rgba(80,60,20,0.05);
+  }
+  textarea{
+    width:100%;
+    min-height:220px;
+    border:1px solid var(--border);
+    border-radius:10px;
+    padding:12px;
+    font-size:1rem;
+    resize:vertical;
+    font-family:inherit;
+    margin-bottom:12px;
+    line-height:1.5;
+  }
+  .output{
+    width:100%;
+    min-height:220px;
+    border:1px solid var(--border);
+    border-radius:10px;
+    padding:12px;
+    background:var(--cream);
+    white-space:pre-wrap;
+    font-size:1rem;
+    line-height:1.5;
+  }
+  label{
+    font-size:0.8rem;
+    color:#7A6A50;
+    display:block;
+    margin-bottom:6px;
+  }
+  .btn-row{
+    display:flex;
+    gap:10px;
+    justify-content:center;
+    margin:14px 0;
+  }
+  button{
+    border:none;
+    padding:10px 24px;
+    border-radius:24px;
+    font-size:0.95rem;
+    cursor:pointer;
+  }
+  .go{ background:var(--gold); color:white; }
+  .copy{ background:var(--leaf); color:white; }
+  footer{
+    margin-top:20px;
+    font-size:0.75rem;
+    color:#9A8A6E;
+    text-align:center;
+    max-width:500px;
+  }
+</style>
+</head>
+<body>
+
+  <h1>తెలుగు → English Transliteration Tool</h1>
+  <div class="sub">Convert Telugu script into English letters (Tenglish) instantly. Works fully offline — no internet, no API, no length limit. Paste as many songs as you like, anytime.</div>
+
+  <div class="card">
+    <label>Paste Telugu text here</label>
+    <textarea id="inputText" placeholder="మీ తెలుగు వచనం ఇక్కడ పేస్ట్ చేయండి..."></textarea>
+
+    <div class="btn-row">
+      <button class="go" id="convertBtn">Convert to English</button>
+      <button class="copy" id="copyBtn">Copy Result</button>
+    </div>
+
+    <label>Result (Tenglish)</label>
+    <div class="output" id="outputText">Result will appear here</div>
+  </div>
+
+  <footer>This tool converts letter-by-letter sound (transliteration) — it does not translate meaning. For meaning-based translation, a separate tool is needed.</footer>
+
+<script>
+// Telugu Unicode block: 0x0C00 - 0x0C7F
+// Independent vowels
+const vowels = {
+  '\u0C05':'a', '\u0C06':'aa', '\u0C07':'i', '\u0C08':'ee', '\u0C09':'u',
+  '\u0C0A':'oo', '\u0C0B':'ru', '\u0C0C':'lu', '\u0C0E':'e', '\u0C0F':'e',
+  '\u0C10':'ai', '\u0C12':'o', '\u0C13':'o', '\u0C14':'au'
+};
+
+// Consonants (inherent 'a' sound included by default)
+const consonants = {
+  '\u0C15':'k', '\u0C16':'kh', '\u0C17':'g', '\u0C18':'gh', '\u0C19':'ng',
+  '\u0C1A':'ch', '\u0C1B':'chh', '\u0C1C':'j', '\u0C1D':'jh', '\u0C1E':'ny',
+  '\u0C1F':'t', '\u0C20':'th', '\u0C21':'d', '\u0C22':'dh', '\u0C23':'n',
+  '\u0C24':'t', '\u0C25':'th', '\u0C26':'d', '\u0C27':'dh', '\u0C28':'n',
+  '\u0C2A':'p', '\u0C2B':'ph', '\u0C2C':'b', '\u0C2D':'bh', '\u0C2E':'m',
+  '\u0C2F':'y', '\u0C30':'r', '\u0C31':'r', '\u0C32':'l', '\u0C33':'l',
+  '\u0C35':'v', '\u0C36':'sh', '\u0C37':'sh', '\u0C38':'s', '\u0C39':'h',
+  '\u0C58':'k', '\u0C59':'r'
+};
+
+// Dependent vowel signs (matras) - replace inherent 'a'
+const matras = {
+  '\u0C3E':'aa', '\u0C3F':'i', '\u0C40':'ee', '\u0C41':'u', '\u0C42':'oo',
+  '\u0C43':'ru', '\u0C44':'ruu', '\u0C46':'e', '\u0C47':'e', '\u0C48':'ai',
+  '\u0C4A':'o', '\u0C4B':'o', '\u0C4C':'au'
+};
+
+const virama = '\u0C4D';
+const anusvara = '\u0C02';
+const visarga = '\u0C03';
+const candrabindu = '\u0C01';
+const nukta = '\u0C3C';
+
+const digits = {
+  '\u0C66':'0','\u0C67':'1','\u0C68':'2','\u0C69':'3','\u0C6A':'4',
+  '\u0C6B':'5','\u0C6C':'6','\u0C6D':'7','\u0C6E':'8','\u0C6F':'9'
+};
+
+function transliterate(text){
+  let result = '';
+  const len = text.length;
+  let i = 0;
+
+  while(i < len){
+    const ch = text[i];
+
+    if(consonants[ch]){
+      const base = consonants[ch];
+      const next = text[i+1];
+
+      if(next === virama){
+        // consonant conjunct - no vowel, just the consonant sound
+        result += base;
+        i += 2;
+        continue;
+      } else if(next && matras[next]){
+        result += base + matras[next];
+        i += 2;
+        continue;
+      } else {
+        // inherent 'a'
+        result += base + 'a';
+        i += 1;
+        continue;
+      }
+    } else if(vowels[ch]){
+      result += vowels[ch];
+      i += 1;
+      continue;
+    } else if(digits[ch]){
+      result += digits[ch];
+      i += 1;
+      continue;
+    } else if(ch === anusvara){
+      // Anusvara sounds like 'm' before labial consonants or at word end,
+      // and closer to 'n' before other consonants.
+      const next = text[i+1];
+      const labials = ['\u0C2A','\u0C2B','\u0C2C','\u0C2D','\u0C2E']; // pa,pha,ba,bha,ma
+      if(!next || next === ' ' || next === '\n' || labials.includes(next)){
+        result += 'm';
+      } else {
+        result += 'n';
+      }
+      i += 1;
+      continue;
+    } else if(ch === visarga){
+      result += 'h';
+      i += 1;
+      continue;
+    } else if(ch === candrabindu){
+      result += 'm';
+      i += 1;
+      continue;
+    } else if(ch === virama || ch === nukta){
+      i += 1;
+      continue;
+    } else {
+      // punctuation, spaces, newlines, non-Telugu chars pass through unchanged
+      result += ch;
+      i += 1;
+      continue;
+    }
+  }
+  return result;
+}
+
+document.getElementById('convertBtn').addEventListener('click', () => {
+  const input = document.getElementById('inputText').value;
+  const output = document.getElementById('outputText');
+  if(!input.trim()){
+    output.textContent = "Please paste some Telugu text first.";
+    return;
+  }
+  // Capitalize first letter of each line for readability
+  const converted = transliterate(input)
+    .split('\n')
+    .map(line => line.length ? line.charAt(0).toUpperCase() + line.slice(1) : line)
+    .join('\n');
+  output.textContent = converted;
+});
+
+document.getElementById('copyBtn').addEventListener('click', () => {
+  const output = document.getElementById('outputText').textContent;
+  if(output && output !== "Result will appear here"){
+    navigator.clipboard.writeText(output).then(() => {
+      const btn = document.getElementById('copyBtn');
+      const original = btn.textContent;
+      btn.textContent = "Copied!";
+      setTimeout(() => { btn.textContent = original; }, 1500);
+    });
+  }
+});
+</script>
+</body>
+</html>
